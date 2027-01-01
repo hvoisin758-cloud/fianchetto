@@ -4,6 +4,8 @@ const EXACT = {
   'Two Knights Variation': 'Variante des deux cavaliers', 'Three Knights Variation': 'Variante des trois cavaliers',
   'Four Knights Variation': 'Variante des quatre cavaliers', "Bishop's Opening": 'Ouverture du fou', "Queen's Gambit": 'Gambit dame',
   "King's Gambit": 'Gambit du roi', 'Giuoco Piano': 'Giuoco piano', 'Giuoco Pianissimo': 'Giuoco pianissimo',
+  "King's Knight Opening": 'Ouverture du cavalier roi', 'St. George Defense': 'Défense Saint-Georges',
+  "King's Pawn Opening": 'Ouverture du pion roi', "Queen's Pawn Opening": 'Ouverture du pion dame',
 };
 // adjectif : [masculin, féminin]
 const ADJ = {
@@ -13,7 +15,7 @@ const ADJ = {
   Deferred: ['différé', 'différée'], Reversed: ['inversé', 'inversée'], Traditional: ['traditionnel', 'traditionnelle'],
   Quiet: ['tranquille', 'tranquille'], Double: ['double', 'double'], Indian: ['indien', 'indienne'], English: ['anglais', 'anglaise'],
   Spanish: ['espagnol', 'espagnole'], Sicilian: ['sicilien', 'sicilienne'], Scandinavian: ['scandinave', 'scandinave'],
-  Yugoslav: ['yougoslave', 'yougoslave'], Old: ['ancien', 'ancienne'], New: ['nouveau', 'nouvelle'], Neo: ['néo', 'néo'],
+  Yugoslav: ['yougoslave', 'yougoslave'], Portuguese: ['portugais', 'portugaise'], Old: ['ancien', 'ancienne'], New: ['nouveau', 'nouvelle'], Neo: ['néo', 'néo'],
 };
 const PHRASE = {
   Exchange: 'd’échange', Advance: 'd’avance', Dragon: 'du dragon', Fianchetto: 'du fianchetto', Wing: 'de l’aile',

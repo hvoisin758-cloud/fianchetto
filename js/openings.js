@@ -1,5 +1,5 @@
 // Base d'ouvertures (CC0, lichess-org/chess-openings) + noms français et idées clés rédigées pour Fianchetto.
-import { frList } from './names.js';
+import { frList, frPart } from './names.js';
 import { Chess } from '../vendor/chessjs/chess.js';
 
 export const epd = (fen) => fen.split(' ').slice(0, 4).join(' ');
@@ -74,7 +74,7 @@ export function loadOpenings() {
       if (!families.has(key)) {
         const guide = GUIDE[key];
         families.set(key, {
-          key, fr: guide?.[0] ?? key, side: guide?.[1] ?? (line.moves.length % 2 ? 'white' : 'black'),
+          key, fr: guide?.[0] ?? frPart(key), side: guide?.[1] ?? (line.moves.length % 2 ? 'white' : 'black'),
           idea: guide?.[2] ?? '', rank: ORDER.indexOf(key), lines: [],
         });
       }

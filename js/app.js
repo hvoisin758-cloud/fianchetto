@@ -38,6 +38,7 @@ function route() {
   else { section = 'accueil'; cleanup = homeView(root); }
   for (const a of document.querySelectorAll('nav a[data-icon]')) a.classList.toggle('active', a.getAttribute('href') === `#${section}`);
   window.scrollTo(0, 0);
+  root.scrollTop = 0;
 }
 
 for (const a of document.querySelectorAll('nav a[data-icon]')) a.prepend(icon(a.dataset.icon));

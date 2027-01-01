@@ -1,5 +1,5 @@
 // Hors connexion : fichiers du site en cache ; les API de parties passent toujours par le réseau.
-const CACHE = 'fianchetto-v5';
+const CACHE = 'fianchetto-v6';
 const ground = ['anim', 'api', 'autoPieces', 'board', 'chessground', 'config', 'drag', 'draw', 'drop', 'events',
   'explosion', 'fen', 'premove', 'render', 'state', 'svg', 'sync', 'types', 'util', 'wrap'];
 const FILES = [

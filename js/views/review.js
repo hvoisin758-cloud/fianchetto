@@ -66,6 +66,9 @@ export function reviewView(root, { isGame }) {
   const bottomPlayer = h('div', { class: 'player' });
   const coach = h('div', { class: 'coach panel', role: 'status' });
   const engineBox = h('div', { class: 'engine-lines panel' });
+  const choices = h('section', { class: 'choices panel', 'aria-label': 'Coups à jouer' });
+  let choicesKey = '';
+  const theoryCache = new Map();
   const panel = h('div', { class: 'panel-body' });
   const strip = h('div', { class: 'strip', 'aria-label': 'Coups' });
   const progress = h('div', { class: 'progress panel', hidden: true },
@@ -92,7 +95,7 @@ export function reviewView(root, { isGame }) {
       h('div', { class: 'board-row' }, bar.el, board.el),
       bottomPlayer, controls),
     h('div', { class: 'side-col' },
-      progress, coach, engineBox,
+      progress, coach, choices, engineBox,
       h('section', { class: 'panel' }, h('div', { class: 'tabs' }, tabs), panel)),
   ));
 
@@ -146,6 +149,7 @@ export function reviewView(root, { isGame }) {
       renderEngine();
       renderEval();
       renderArrows();
+      renderChoices();
       // Classe le coup d’une variante dès que l’évaluation est assez fiable.
       if (side.length && !commented && r.depth >= 12) {
         commented = true;
@@ -195,6 +199,7 @@ export function reviewView(root, { isGame }) {
 
   // ---------- Réessayer ----------
   function startRetry(index) {
+    choices.hidden = true;
     ply = index;
     side = [];
     retry = { index, message: 'Trouve le meilleur coup.', done: false };
@@ -279,10 +284,8 @@ export function reviewView(root, { isGame }) {
 
   function renderArrows() {
     if (!arrowsOn || retry) { board.setShapes([]); return; }
-    const ev = evalAt();
-    const shapes = [];
-    if (ev?.pv?.[0]) shapes.push(arrow(ev.pv[0], 'paleBlue'));
-    board.setShapes(shapes);
+    const tip = advice(currentFen());
+    board.setShapes(tip ? [arrow(tip.uci, 'paleBlue')] : []);
   }
 
   function renderBoard() {
@@ -322,6 +325,71 @@ export function reviewView(root, { isGame }) {
     );
   }
 
+  // Coups théoriques d'une position, les plus étudiés d'abord.
+  function theoryMoves(fen) {
+    const path = [...history.slice(0, ply), ...side].map((m) => m.san);
+    const key = `${fen}|${path.join(' ')}`;
+    if (!theoryCache.has(key)) {
+      const inTheory = fen === START || openings.inBook(fen);
+      const prefix = (san) => [...path, san].join(' ');
+      const weight = (san) => openings.lines.filter((l) => `${l.moves.join(' ')} `.startsWith(`${prefix(san)} `)).length;
+      theoryCache.set(key, !inTheory ? [] : openings.continuations(fen)
+        .map(({ move, line }) => ({ san: move.san, name: line ? openings.displayName(line) : '', weight: weight(move.san) }))
+        .sort((a, b) => b.weight - a.weight));
+    }
+    return theoryCache.get(key);
+  }
+
+  // Plusieurs coups se valent souvent dans l'ouverture : à moins de 2 points de chances de gain
+  // du premier, ils sont tous bons et l'on met en avant le plus joué.
+  function advice(fen) {
+    const ev = evalAt();
+    // Pendant la recherche, les premiers résultats changent trop pour être affichés.
+    if (!ev?.pv?.[0] || (liveResult === ev && ev.depth < 16)) return null;
+    const san = (u) => new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san;
+    const sign = fen.split(' ')[1] === 'w' ? 1 : -1;
+    const top = winPercent(ev.eval);
+    const good = new Set([san(ev.pv[0])]);
+    for (const l of ev.lines || []) {
+      if (l.pv?.[0] && sign * (top - winPercent(l.eval)) <= 2) good.add(san(l.pv[0]));
+    }
+    const popular = openings ? theoryMoves(fen).find((c) => good.has(c.san)) : null;
+    const best = popular?.san || san(ev.pv[0]);
+    const move = new Chess(fen).move(best);
+    return { best, good, uci: move.from + move.to };
+  }
+
+  // Le meilleur coup à jouer maintenant, puis un choix par ouverture.
+  function renderChoices() {
+    const fen = currentFen();
+    choices.hidden = Boolean(retry) || new Chess(fen).isGameOver();
+    if (choices.hidden) { choicesKey = ''; return; }
+    const tip = advice(fen);
+    const best = tip?.best ?? null;
+    const good = tip?.good ?? new Set();
+    const theory = openings ? theoryMoves(fen) : [];
+    const list = theory.slice(0, 5);
+    if (best && theory.length && !list.some((c) => c.san === best)) {
+      list.unshift(theory.find((c) => c.san === best) || { san: best, name: 'Choix de Stockfish, hors théorie' });
+    }
+    const signature = `${fen}|${best}|${[...good].join()}|${list.length}`;
+    if (signature === choicesKey) return;
+    choicesKey = signature;
+    const color = fen.split(' ')[1] === 'w' ? 'white' : 'black';
+    const who = game ? (game.me === color ? 'À toi de jouer' : 'À ton adversaire') : `Aux ${color === 'white' ? 'Blancs' : 'Noirs'} de jouer`;
+    const play = (san) => () => userMove(new Chess(fen).move(san));
+    choices.replaceChildren(
+      h('div', { class: 'choices-head' },
+        h('span', { class: 'eyebrow' }, who),
+        best ? h('button', { class: 'best-move', onclick: play(best) }, 'Meilleur coup ', h('strong', {}, sanFr(best)))
+          : h('span', { class: 'muted small' }, 'Recherche du meilleur coup…')),
+      ...list.map((c) => h('button', { class: `choice ${c.san === best ? 'top' : ''}`, onclick: play(c.san) },
+        h('strong', {}, sanFr(c.san)),
+        h('span', {}, c.name),
+        good.has(c.san) ? h('span', { class: 'icon', style: `background:${CLASSES.best.color}`, title: 'Aussi bon que le meilleur' }, CLASSES.best.icon) : h('span', {}))),
+      ...(good.size > 1 && list.length ? [h('p', { class: 'choices-note' }, '★ : ces coups se valent, choisis selon l’ouverture que tu veux jouer.')] : []));
+  }
+
   function renderCoach() {
     const move = currentMove();
     const parts = [];
@@ -351,8 +419,8 @@ export function reviewView(root, { isGame }) {
           evalAt() && h('span', { class: 'eval-chip' }, formatEval(evalAt().eval))));
         const best = before?.pv?.length ? pvToSan(Chess, move.before, before.pv, 7) : [];
         const uci = move.from + move.to + (move.promotion || '');
-        if (best.length && before.pv[0] !== uci && !['book', 'forced'].includes(info.cls)) {
-          parts.push(h('p', {}, 'Meilleur coup : ', h('strong', {}, best[0])),
+        if (best.length && before.pv[0] !== uci && info.cls !== 'forced') {
+          parts.push(h('p', {}, info.cls === 'book' ? 'Stockfish préfère : ' : 'Meilleur coup : ', h('strong', {}, best[0])),
             h('p', { class: 'muted line' }, numbered(best, move.before)));
         }
         const reply = evalAt()?.pv;
@@ -523,6 +591,7 @@ export function reviewView(root, { isGame }) {
     renderBoard();
     renderPlayers();
     renderCoach();
+    renderChoices();
     renderEngine();
     renderPanel();
     renderStrip();
