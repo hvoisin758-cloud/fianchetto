@@ -3,17 +3,17 @@
 import { Chess } from '../vendor/chessjs/chess.js';
 
 export const CLASSES = {
-  brilliant: { label: 'Brillant', icon: '!!', color: '#12b5c9' },
-  great: { label: 'Très fort', icon: '!', color: '#4d8df6' },
-  best: { label: 'Meilleur', icon: '★', color: '#43a047' },
-  excellent: { label: 'Excellent', icon: '✓', color: '#7cb342' },
-  good: { label: 'Bon', icon: '•', color: '#8d9f7a' },
-  book: { label: 'Théorie', icon: '§', color: '#a1887f' },
-  forced: { label: 'Forcé', icon: '→', color: '#90a4ae' },
-  inaccuracy: { label: 'Imprécision', icon: '?!', color: '#f2b92b' },
-  miss: { label: 'Occasion manquée', icon: '✕', color: '#ec6f5c' },
-  mistake: { label: 'Erreur', icon: '?', color: '#ef8a24' },
-  blunder: { label: 'Gaffe', icon: '??', color: '#d93636' },
+  brilliant: { label: 'Brillant', icon: '!!', color: '#2f9e98' },
+  great: { label: 'Très fort', icon: '!', color: '#4f7cae' },
+  best: { label: 'Meilleur', icon: '★', color: '#6f9450' },
+  excellent: { label: 'Excellent', icon: '✓', color: '#87a267' },
+  good: { label: 'Bon', icon: '•', color: '#858c7c' },
+  book: { label: 'Théorie', icon: '§', color: '#9c8466' },
+  forced: { label: 'Forcé', icon: '→', color: '#7d8084' },
+  inaccuracy: { label: 'Imprécision', icon: '?!', color: '#c99a35' },
+  miss: { label: 'Occasion manquée', icon: '✕', color: '#c4735c' },
+  mistake: { label: 'Erreur', icon: '?', color: '#c8732f' },
+  blunder: { label: 'Gaffe', icon: '??', color: '#b23f38' },
 };
 
 // Évaluation toujours du point de vue des Blancs : { cp } ou { mate } (mate signé ; 0 = mat sur l'échiquier).

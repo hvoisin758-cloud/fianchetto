@@ -7,6 +7,11 @@ import { Engine, analyseGame, STRENGTHS, terminal } from '../engine.js';
 import { loadOpenings } from '../openings.js';
 import { readPgn, SITES } from '../games.js';
 import { soundFor, playSound } from '../sound.js';
+import { captured } from '../ui.js';
+import { saveAnalysis } from '../insights.js';
+import { familySlug } from './openings.js';
+import { familyOf } from '../openings.js';
+import { icon } from '../icons.js';
 
 const START = new Chess().fen();
 const BAD = ['inaccuracy', 'miss', 'mistake', 'blunder'];
@@ -24,15 +29,6 @@ const SENTENCE = {
   blunder: 'est une gaffe',
 };
 const arrow = (uci, brush) => ({ orig: uci.slice(0, 2), dest: uci.slice(2, 4), brush });
-
-function saveAnalysis(id, strength, evals) {
-  const all = store.get('analyses', {});
-  delete all[id];
-  all[id] = { strength, evals };
-  const keys = Object.keys(all);
-  while (keys.length > 40) delete all[keys.shift()];
-  while (!store.set('analyses', all) && keys.length > 1) delete all[keys.shift()];
-}
 
 export function reviewView(root, { isGame }) {
   const game = isGame ? store.get('current', null) : null;
@@ -68,21 +64,22 @@ export function reviewView(root, { isGame }) {
   const bar = new EvalBar();
   const topPlayer = h('div', { class: 'player' });
   const bottomPlayer = h('div', { class: 'player' });
-  const coach = h('div', { class: 'coach card', role: 'status' });
-  const engineBox = h('div', { class: 'engine-lines card' });
+  const coach = h('div', { class: 'coach panel', role: 'status' });
+  const engineBox = h('div', { class: 'engine-lines panel' });
   const panel = h('div', { class: 'panel-body' });
-  const progress = h('div', { class: 'progress card', hidden: true },
+  const strip = h('div', { class: 'strip', 'aria-label': 'Coups' });
+  const progress = h('div', { class: 'progress panel', hidden: true },
     h('span', {}, 'Analyse…'), h('progress', { max: 1, value: 0 }));
 
-  const btn = (label, title, action) => h('button', { class: 'btn ctl', title, 'aria-label': title, onclick: action }, label);
-  const engineBtn = btn('Moteur', 'Afficher les meilleurs coups en direct', () => { liveOn = !liveOn; render(); });
-  const arrowBtn = btn('➚', 'Flèche du meilleur coup', () => { arrowsOn = !arrowsOn; saveSettings({ arrows: arrowsOn }); render(); });
+  const btn = (name, title, action) => h('button', { class: 'btn', title, 'aria-label': title, onclick: action }, icon(name));
+  const engineBtn = btn('engine', 'Moteur : meilleurs coups en direct', () => { liveOn = !liveOn; render(); });
+  const arrowBtn = btn('arrow', 'Flèche du meilleur coup', () => { arrowsOn = !arrowsOn; saveSettings({ arrows: arrowsOn }); render(); });
   const controls = h('div', { class: 'controls' },
-    btn('⏮', 'Début', () => go(0)),
-    btn('◀', 'Coup précédent', () => step(-1)),
-    btn('▶', 'Coup suivant', () => step(1)),
-    btn('⏭', 'Fin', () => go(history.length)),
-    btn('⇅', 'Retourner l’échiquier', () => { board.flip(); render(); }),
+    btn('first', 'Début', () => go(0)),
+    btn('prev', 'Coup précédent', () => step(-1)),
+    btn('next', 'Coup suivant', () => step(1)),
+    btn('last', 'Fin', () => go(history.length)),
+    btn('flip', 'Retourner l’échiquier', () => { board.flip(); render(); }),
     arrowBtn, engineBtn);
 
   const tabs = [['bilan', 'Bilan'], ['coups', 'Coups'], ['theorie', 'Ouverture']]
@@ -91,12 +88,12 @@ export function reviewView(root, { isGame }) {
 
   root.append(h('div', { class: 'page review' },
     h('div', { class: 'board-col' },
-      topPlayer,
+      strip, topPlayer,
       h('div', { class: 'board-row' }, bar.el, board.el),
       bottomPlayer, controls),
     h('div', { class: 'side-col' },
       progress, coach, engineBox,
-      h('section', { class: 'card panel' }, h('div', { class: 'tabs' }, tabs), panel)),
+      h('section', { class: 'panel' }, h('div', { class: 'tabs' }, tabs), panel)),
   ));
 
   // ---------- navigation ----------
@@ -242,14 +239,37 @@ export function reviewView(root, { isGame }) {
       const acc = report?.players[color[0]].accuracy;
       return [
         h('span', { class: `pip ${color}` }),
-        h('strong', {}, p.name), p.rating ? h('span', { class: 'muted' }, `(${p.rating})`) : null,
-        advantage > 0 ? h('span', { class: 'material' }, `+${advantage}`) : null,
-        acc != null ? h('span', { class: 'acc' }, acc.toFixed(1)) : null,
+        h('strong', {}, p.name), p.rating ? h('span', { class: 'muted num' }, p.rating) : null,
+        captured(fen, color),
+        advantage > 0 ? h('span', { class: 'material num' }, `+${advantage}`) : null,
+        acc != null ? h('span', { class: 'acc', title: 'Précision' }, acc.toFixed(1)) : null,
       ].filter(Boolean);
     };
     const flipped = board.orientation === 'black';
     topPlayer.replaceChildren(...line(flipped ? 'white' : 'black'));
     bottomPlayer.replaceChildren(...line(flipped ? 'black' : 'white'));
+  }
+
+  // Liste horizontale des coups (téléphone).
+  function renderStrip() {
+    const moves = side.length && !game ? side : history;
+    const items = [];
+    moves.forEach((m, i) => {
+      if (m.color === 'w' || i === 0) items.push(h('span', { class: 'n num' }, `${m.before.split(' ')[5]}.`));
+      const info = moves === history ? report?.moves[i] : null;
+      const current = moves === history ? !side.length && ply === i + 1 : side.length === i + 1;
+      items.push(h('button', {
+        class: current ? 'current' : '',
+        onclick: () => {
+          if (moves === history) go(i + 1);
+          else { side = side.slice(0, i + 1); render(); }
+        },
+      }, sanFr(m.san), info && ['brilliant', 'great', 'inaccuracy', 'miss', 'mistake', 'blunder'].includes(info.cls)
+        ? h('span', { class: 'dot', style: `background:${CLASSES[info.cls].color}` }) : null));
+    });
+    strip.replaceChildren(...(items.length ? items : [h('span', { class: 'n' }, 'Aucun coup')]));
+    const active = strip.querySelector('.current');
+    strip.scrollLeft = active ? active.offsetLeft - strip.offsetLeft - strip.clientWidth / 2 : 0;
   }
 
   function renderEval() {
@@ -288,7 +308,7 @@ export function reviewView(root, { isGame }) {
     if (new Chess(fen).isGameOver()) { engineBox.replaceChildren(h('p', { class: 'muted' }, 'Partie terminée dans cette position.')); return; }
     if (liveResult?.fen !== fen) { engineBox.replaceChildren(h('p', { class: 'muted' }, 'Stockfish réfléchit…')); return; }
     engineBox.replaceChildren(
-      h('div', { class: 'engine-head' }, h('span', {}, 'Meilleurs coups'), h('span', { class: 'muted' }, `profondeur ${liveResult.depth}`)),
+      h('div', { class: 'engine-head' }, h('span', { class: 'eyebrow' }, 'Meilleurs coups'), h('span', { class: 'muted small num' }, `profondeur ${liveResult.depth}`)),
       ...liveResult.lines.map((l) => h('button', {
         class: 'engine-line',
         title: 'Jouer ce coup',
@@ -327,7 +347,7 @@ export function reviewView(root, { isGame }) {
         const cls = CLASSES[info.cls];
         parts.push(h('p', { class: 'coach-title' },
           h('span', { class: 'icon', style: `background:${cls.color}` }, cls.icon),
-          `${san} ${SENTENCE[info.cls]}`,
+          h('span', { class: 'text' }, `${san} ${SENTENCE[info.cls]}`),
           evalAt() && h('span', { class: 'eval-chip' }, formatEval(evalAt().eval))));
         const best = before?.pv?.length ? pvToSan(Chess, move.before, before.pv, 7) : [];
         const uci = move.from + move.to + (move.promotion || '');
@@ -340,7 +360,7 @@ export function reviewView(root, { isGame }) {
           parts.push(h('p', { class: 'muted line' }, `Suite adverse : ${numbered(pvToSan(Chess, currentFen(), reply, 6), currentFen())}`));
         }
         if (!side.length && BAD.includes(info.cls)) {
-          parts.push(h('div', { class: 'row' }, h('button', { class: 'btn small primary', onclick: () => startRetry(ply - 1) }, '↺ Réessayer')));
+          parts.push(h('div', { class: 'row' }, h('button', { class: 'btn small primary', onclick: () => startRetry(ply - 1) }, icon('retry'), 'Réessayer')));
         }
       } else {
         parts.push(h('p', { class: 'coach-title' }, san));
@@ -367,22 +387,24 @@ export function reviewView(root, { isGame }) {
 
   function graph() {
     const W = 320;
-    const H = 90;
+    const H = 96;
     const n = report.winsWhite.length - 1 || 1;
     const x = (i) => (i / n) * W;
     const y = (w) => H - (w / 100) * H;
     const points = report.winsWhite.map((w, i) => `${x(i).toFixed(1)},${y(w).toFixed(1)}`).join(' ');
-    const dots = report.moves
-      .map((m, i) => (['brilliant', 'great', 'miss', 'mistake', 'blunder'].includes(m.cls)
-        ? `<circle cx="${x(i + 1)}" cy="${y(report.winsWhite[i + 1])}" r="3.2" fill="${CLASSES[m.cls].color}"/>` : ''))
-      .join('');
-    const el = h('div', { class: 'graph' });
+    const el = h('div', { class: 'graph graph-wrap' });
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Évolution de l’évaluation">
       <rect width="${W}" height="${H}" class="graph-bg"/>
       <polygon points="0,${H} ${points} ${W},${H}" class="graph-area"/>
       <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="graph-mid"/>
-      <line x1="${x(ply)}" x2="${x(ply)}" y1="0" y2="${H}" class="graph-cursor"/>
-      ${dots}</svg>`;
+      <line x1="${x(ply)}" x2="${x(ply)}" y1="0" y2="${H}" class="graph-cursor"/></svg>`;
+    report.moves.forEach((m, i) => {
+      if (!['brilliant', 'great', 'miss', 'mistake', 'blunder'].includes(m.cls)) return;
+      el.append(h('span', {
+        class: 'graph-dot',
+        style: `left:${((i + 1) / n) * 100}%;top:${100 - Math.max(5, Math.min(95, report.winsWhite[i + 1]))}%;background:${CLASSES[m.cls].color}`,
+      }));
+    });
     el.addEventListener('click', (e) => {
       const r = el.getBoundingClientRect();
       go(Math.round(((e.clientX - r.left) / r.width) * n));
@@ -390,11 +412,39 @@ export function reviewView(root, { isGame }) {
     return el;
   }
 
+  // Où la partie a quitté la théorie, et le lien pour travailler cette ouverture.
+  function openingCard() {
+    let out = 0;
+    let line = null;
+    while (out < history.length && openings.inBook(history[out].after)) {
+      line = openings.nameAt(history[out].after) || line;
+      out += 1;
+    }
+    if (!line) return null;
+    const leaver = history[out];
+    const mine = leaver && leaver.color === game.me[0];
+    return h('div', { class: 'score', style: 'text-align:left;margin-bottom:14px' },
+      h('span', { class: 'eyebrow' }, 'Ton ouverture'),
+      h('p', { style: 'margin:4px 0;font-weight:600' }, openings.displayName(line)),
+      h('p', { class: 'muted small' }, leaver
+        ? `Au coup ${leaver.before.split(' ')[5]}, ${sanFr(leaver.san)} (${mine ? 'toi' : 'ton adversaire'}) sort des lignes répertoriées.`
+        : 'Toute la partie est dans la théorie.'),
+      h('div', { class: 'row', style: 'margin-top:8px' },
+        h('a', { class: 'btn small', href: `#ouverture-${familySlug(familyOf(line.name))}` }, icon('book'), 'Apprendre cette ouverture'),
+        mine ? h('button', { class: 'btn small', onclick: () => go(out) }, 'Voir le moment') : null));
+  }
+
   function summary() {
     if (!history.length) return [h('p', { class: 'muted' }, 'Aucun coup à analyser.')];
     if (!report) return [h('p', { class: 'muted' }, 'Le bilan apparaît dès que l’analyse est terminée.')];
     const { w, b } = report.players;
     const pct = (v) => (v == null ? '—' : v.toFixed(1));
+    const score = (color, data) => h('div', { class: 'score' },
+      h('div', { class: 'who' }, h('span', { class: `pip ${color}` }), h('span', {}, game[color].name)),
+      h('b', {}, pct(data.accuracy)),
+      h('small', {}, 'précision'),
+      game.accuracies ? h('small', {}, ` · Chess.com ${pct(game.accuracies[color])}`) : null,
+      h('div', { class: 'elo' }, h('small', {}, 'niveau estimé '), data.rating ?? '—'));
     const row = (label, a, c, cls = '') => h('div', { class: `stat-row ${cls}` }, h('span', {}, a), h('span', { class: 'stat-label' }, label), h('span', {}, c));
     const jump = (color, cls) => () => {
       const hits = report.moves.map((m, i) => (m.color === color && m.cls === cls ? i + 1 : 0)).filter(Boolean);
@@ -403,23 +453,24 @@ export function reviewView(root, { isGame }) {
     const strength = settings().strength;
     const cached = store.get('analyses', {})[game.id]?.strength;
     return [
+      h('div', { class: 'scores' }, score('white', w), score('black', b)),
+      openingCard(),
       graph(),
-      row('', game.white.name, game.black.name, 'head'),
-      row('Précision', pct(w.accuracy), pct(b.accuracy), 'big'),
-      row('Niveau estimé', w.rating ?? '—', b.rating ?? '—', 'big'),
-      game.accuracies && row('Précision Chess.com', pct(game.accuracies.white), pct(game.accuracies.black)),
       ...Object.entries(CLASSES).map(([key, cls]) => row(
-        h('span', {}, h('span', { class: 'icon', style: `background:${cls.color}` }, cls.icon), cls.label),
+        [h('span', { class: 'icon', style: `background:${cls.color}` }, cls.icon), cls.label],
         h('button', { class: 'count', style: `color:${cls.color}`, onclick: jump('w', key) }, w.counts[key]),
         h('button', { class: 'count', style: `color:${cls.color}`, onclick: jump('b', key) }, b.counts[key]),
+        w.counts[key] + b.counts[key] ? '' : 'zero',
       )),
+      h('div', { class: 'divider' }),
       row('Ouverture', pct(w.phases.opening), pct(b.phases.opening)),
       row('Milieu de jeu', pct(w.phases.middlegame), pct(b.phases.middlegame)),
       row('Finale', pct(w.phases.endgame), pct(b.phases.endgame)),
-      h('p', { class: 'muted small' }, 'Calculs de Fianchetto avec Stockfish. Ils sont proches mais pas identiques à ceux de Chess.com ; le niveau estimé est indicatif.'),
-      cached && cached !== strength && h('button', { class: 'btn small', onclick: () => analyse(true) }, `Réanalyser en mode ${STRENGTHS[strength].label}`),
-      game.url && h('a', { class: 'muted small', href: game.url, target: '_blank', rel: 'noopener' }, `Voir sur ${SITES[game.site]}`),
-    ].filter(Boolean);
+      h('div', { class: 'summary-foot' },
+        h('p', { class: 'muted small' }, 'Calculs de Fianchetto avec Stockfish, proches mais pas identiques à ceux de Chess.com. Le niveau estimé est indicatif.'),
+        cached && cached !== strength ? h('button', { class: 'btn small', onclick: () => analyse(true) }, `Réanalyser en mode ${STRENGTHS[strength].label}`) : null,
+        game.url ? h('a', { class: 'btn small', href: game.url, target: '_blank', rel: 'noopener' }, icon('external'), `Voir sur ${SITES[game.site]}`) : null),
+    ];
   }
 
   function moveList() {
@@ -462,7 +513,9 @@ export function reviewView(root, { isGame }) {
   function renderPanel() {
     for (const t of tabs) t.classList.toggle('active', t.dataset.tab === tab);
     panel.replaceChildren(...(tab === 'bilan' ? summary() : tab === 'coups' ? moveList() : theory()));
-    panel.querySelector('.move.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const list = panel.querySelector('.moves');
+    const current = list?.querySelector('.move.current');
+    if (current) list.scrollTop = current.offsetTop - list.offsetTop - list.clientHeight / 2;
   }
 
   function render() {
@@ -472,6 +525,7 @@ export function reviewView(root, { isGame }) {
     renderCoach();
     renderEngine();
     renderPanel();
+    renderStrip();
   }
 
   // ---------- analyse complète ----------
@@ -487,6 +541,7 @@ export function reviewView(root, { isGame }) {
     const cached = store.get('analyses', {})[game.id];
     if (!force && cached?.evals?.length === history.length + 1) {
       apply(cached.evals);
+      if (!cached.mistakes) saveAnalysis(game, cached.strength, history, cached.evals, report);
       render();
       return;
     }
@@ -499,8 +554,8 @@ export function reviewView(root, { isGame }) {
         progress.querySelector('span').textContent = `Analyse en mode ${STRENGTHS[strength].label} : position ${done} / ${total}`;
       }, analysisAbort.signal);
       if (!alive || !list) return;
-      saveAnalysis(game.id, strength, list);
       apply(list);
+      saveAnalysis(game, strength, history, list, report);
       progress.hidden = true;
       render();
     } catch (err) {

@@ -47,7 +47,9 @@ export class Engine {
       const sign = chess.turn() === 'w' ? 1 : -1;
       const lines = [];
       return new Promise((resolve) => {
+        let best = null;
         const snapshot = () => ({
+          best: best || lines[0]?.pv?.[0] || null,
           eval: lines[0]?.eval ?? { cp: 0 },
           second: lines[1]?.eval ?? null,
           pv: lines[0]?.pv ?? [],
@@ -69,6 +71,7 @@ export class Engine {
             };
             if (n === 0) onUpdate?.(snapshot());
           } else if (line.startsWith('bestmove')) {
+            best = line.split(' ')[1];
             signal?.removeEventListener('abort', abort);
             this.listener = null;
             this.resolveCurrent = null;
@@ -83,6 +86,11 @@ export class Engine {
     const task = this.queue.then(run);
     this.queue = task.catch(() => {});
     return task;
+  }
+
+  /** Réglage UCI (ex. « Skill Level ») appliqué avant les analyses suivantes. */
+  option(name, value) {
+    this.queue = this.queue.then(() => this.ready).then(() => this.send(`setoption name ${name} value ${value}`)).catch(() => {});
   }
 
   quit() {

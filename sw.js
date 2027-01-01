@@ -1,13 +1,14 @@
 // Hors connexion : fichiers du site en cache ; les API de parties passent toujours par le réseau.
-const CACHE = 'fianchetto-v3';
+const CACHE = 'fianchetto-v5';
 const ground = ['anim', 'api', 'autoPieces', 'board', 'chessground', 'config', 'drag', 'draw', 'drop', 'events',
   'explosion', 'fen', 'premove', 'render', 'state', 'svg', 'sync', 'types', 'util', 'wrap'];
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/util.js', 'js/analysis.js', 'js/engine.js', 'js/games.js', 'js/sound.js', 'js/board.js',
   'js/openings.js', 'js/progress.js', 'js/views/home.js', 'js/views/review.js', 'js/views/openings.js',
-  'js/views/trainer.js', 'js/views/settings.js',
+  'js/views/lesson.js', 'js/views/family.js', 'js/views/mistakes.js', 'js/views/settings.js',
   'data/openings.json', 'data/book.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png',
+  'js/ui.js', 'js/icons.js', 'js/courses.js', 'js/explain.js', 'js/lines.js', 'js/names.js', 'js/insights.js', 'fonts/inter.woff2', 'fonts/inter-ext.woff2', 'fonts/newsreader.woff2',
   'vendor/chessjs/chess.js', 'vendor/chessground/chessground.base.css', 'vendor/chessground/chessground.cburnett.css',
   ...ground.map((f) => `vendor/chessground/${f}.js`),
   'vendor/stockfish/stockfish-19-lite-single.js', 'vendor/stockfish/stockfish-19-lite-single.wasm',

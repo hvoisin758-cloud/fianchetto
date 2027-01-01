@@ -38,8 +38,14 @@ export const store = {
   },
 };
 
-export const defaultSettings = { strength: 'standard', theme: 'sauge', sound: true, arrows: true };
-export const settings = () => ({ ...defaultSettings, ...store.get('settings', {}) });
+export const defaultSettings = { strength: 'standard', theme: 'olive', sound: true, arrows: true };
+// Les anciens noms de thèmes restent lisibles.
+const OLD_THEMES = { sauge: 'olive', ocean: 'encre', bois: 'noyer', ardoise: 'pierre' };
+export const settings = () => {
+  const s = { ...defaultSettings, ...store.get('settings', {}) };
+  s.theme = OLD_THEMES[s.theme] || s.theme;
+  return s;
+};
 export function saveSettings(patch) {
   store.set('settings', { ...settings(), ...patch });
   document.documentElement.dataset.board = settings().theme;

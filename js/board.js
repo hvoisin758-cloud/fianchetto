@@ -23,6 +23,11 @@ export class Board {
       draggable: { showGhost: true },
       drawable: { enabled: true, visible: true },
     });
+    // La page peut se décaler sans redimensionner l'échiquier (titre, polices, barre d'évaluation) :
+    // on remesure sa position à chaque contact pour que le doigt tombe sur la bonne case.
+    for (const type of ['touchstart', 'mousedown']) {
+      this.el.addEventListener(type, () => this.cg.state.dom.bounds.clear(), { capture: true, passive: true });
+    }
     this.observer = new ResizeObserver(() => this.cg.redrawAll());
     this.observer.observe(this.el);
   }

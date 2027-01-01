@@ -1,4 +1,5 @@
 // Base d'ouvertures (CC0, lichess-org/chess-openings) + noms français et idées clés rédigées pour Fianchetto.
+import { frList } from './names.js';
 import { Chess } from '../vendor/chessjs/chess.js';
 
 export const epd = (fen) => fen.split(' ').slice(0, 4).join(' ');
@@ -100,7 +101,9 @@ export function loadOpenings() {
     };
     const displayName = (line) => {
       const key = familyOf(line.name);
-      return line.name.replace(key, families.get(key).fr).replace(': ', ' : ');
+      const colon = line.name.indexOf(':');
+      return colon < 0 ? line.name.replace(key, families.get(key).fr)
+        : `${line.name.slice(0, colon).replace(key, families.get(key).fr)} : ${frList(line.name.slice(colon + 1))}`;
     };
     return { lines, families: sorted, family: (k) => families.get(k), inBook, nameAt, continuations, displayName };
   });
